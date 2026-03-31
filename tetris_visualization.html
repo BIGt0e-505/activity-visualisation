@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>TrailTrackerXP - Tetris 1000 Miles</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#080810;overflow:hidden;font-family:'Segoe UI',system-ui,sans-serif}
+#c{width:1080px;height:1920px;position:relative}
+canvas{display:block}
+#hud{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden}
+
+#miles{position:absolute;top:45px;width:100%;text-align:center;
+  font-size:110px;font-weight:900;
+  background:linear-gradient(160deg,#a8e6a3 0%,#4CAF50 30%,#81C784 50%,#2E7D32 70%,#66BB6A 85%,#c8f0c4 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text}
+#label{position:absolute;top:170px;width:100%;text-align:center;
+  font-size:26px;color:rgba(255,255,255,0.6);letter-spacing:8px}
+#month{position:absolute;top:215px;width:100%;text-align:center;
+  font-size:48px;font-weight:700;color:#fff;letter-spacing:5px}
+#counter{position:absolute;top:282px;width:100%;text-align:center;
+  font-size:18px;color:rgba(255,255,255,0.4)}
+
+#bars{position:absolute;top:315px;left:90px;right:90px}
+.bar-bg{height:13px;background:rgba(255,255,255,0.05);border-radius:7px;
+  border:1px solid rgba(100,180,255,0.15)}
+#year-bar{height:100%;width:100%;
+  background:linear-gradient(90deg,#1565C0,#42A5F5,#90CAF9);
+  border-radius:6px;transition:width 0.3s}
+.bar-labels{display:flex;justify-content:space-between;
+  margin-top:3px;font-size:15px;color:rgba(255,255,255,0.4)}
+#year-label{color:#42A5F5;font-weight:bold}
+#miles-bar-wrap{margin-top:8px}
+.miles-bar-bg{height:13px;background:rgba(255,255,255,0.05);border-radius:7px;
+  border:1px solid rgba(76,175,80,0.15)}
+#miles-bar{height:100%;width:0%;
+  background:linear-gradient(90deg,#2E7D32,#4CAF50,#81C784);
+  border-radius:6px;transition:width 0.3s}
+#goal-label{color:#4CAF50;font-weight:bold}
+
+#legend{position:absolute;bottom:25px;left:0;width:100%;
+  display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:0 40px}
+.leg{display:flex;align-items:center;gap:4px;
+  font-size:14px;color:rgba(255,255,255,0.4)}
+.leg-box{width:14px;height:14px;border-radius:2px;
+  border:1px solid rgba(255,255,255,0.3)}
+#ctrl{position:absolute;bottom:5px;width:100%;text-align:center;
+  font-size:12px;color:rgba(255,255,255,0.12)}
+</style>
+</head>
+<body>
+<div id="c">
+  <div id="hud">
+    <div id="miles">0</div>
+    <div id="label">MILES WALKED</div>
+    <div id="month"></div>
+    <div id="counter">0 / 174</div>
+    <div id="bars">
+      <div><div class="bar-bg"><div id="year-bar"></div></div>
+        <div class="bar-labels"><span id="days-left">365 days left</span>
+        <span id="year-label">1 YEAR</span></div></div>
+      <div id="miles-bar-wrap"><div class="miles-bar-bg"><div id="miles-bar"></div></div>
+        <div class="bar-labels"><span id="miles-progress">0 mi</span>
+        <span id="goal-label">1000 MILES</span></div></div>
+    </div>
+    <div id="legend"></div>
+    <div id="ctrl">SPACE: play &middot; R: restart &middot; +/-: speed</div>
+  </div>
+  <div id="intro-fade" style="position:absolute;top:0;left:0;width:100%;height:100%;background:#000;opacity:1;pointer-events:none"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// =============================================================
+var BLOCKS = [{"cells": [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]], "miles": 6, "cumMiles": 5.95, "date": "Apr 19, 2025", "isoDate": "2025-04-19", "month": "Apr 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 2, "rows": [0]}, {"cells": [[6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 0]], "miles": 6, "cumMiles": 12.22, "date": "Apr 21, 2025", "isoDate": "2025-04-21", "month": "Apr 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 2, "spawnRot": 3, "rows": [0]}, {"cells": [[12, 0], [13, 0], [14, 0], [15, 0], [16, 0], [17, 0]], "miles": 6, "cumMiles": 17.84, "date": "Apr 21, 2025", "isoDate": "2025-04-21", "month": "Apr 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 0, "rows": [0]}, {"cells": [[18, 0], [19, 0], [20, 0], [21, 0], [22, 0], [23, 0]], "miles": 6, "cumMiles": 23.45, "date": "Apr 26, 2025", "isoDate": "2025-04-26", "month": "Apr 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 3, "rows": [0]}, {"cells": [[24, 0], [25, 0], [25, 1], [24, 1], [23, 1], [22, 1], [21, 1]], "miles": 7, "cumMiles": 29.96, "date": "Apr 27, 2025", "isoDate": "2025-04-27", "month": "Apr 2025", "h": 110, "s": 65, "l": 45, "spawnCol": 17, "spawnRot": 2, "rows": [0, 1]}, {"cells": [[20, 1], [19, 1], [18, 1], [17, 1], [16, 1], [15, 1]], "miles": 6, "cumMiles": 35.56, "date": "May 03, 2025", "isoDate": "2025-05-03", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 0, "rows": [1]}, {"cells": [[14, 1], [13, 1], [12, 1], [11, 1], [10, 1], [9, 1]], "miles": 6, "cumMiles": 41.11, "date": "May 04, 2025", "isoDate": "2025-05-04", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 5, "spawnRot": 1, "rows": [1]}, {"cells": [[8, 1], [7, 1], [6, 1], [5, 1], [4, 1], [3, 1]], "miles": 6, "cumMiles": 47.21, "date": "May 10, 2025", "isoDate": "2025-05-10", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 2, "rows": [1]}, {"cells": [[2, 1], [1, 1], [0, 1], [0, 2], [1, 2], [2, 2]], "miles": 6, "cumMiles": 52.8, "date": "May 13, 2025", "isoDate": "2025-05-13", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 22, "spawnRot": 1, "rows": [1, 2]}, {"cells": [[3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2]], "miles": 6, "cumMiles": 58.42, "date": "May 14, 2025", "isoDate": "2025-05-14", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 5, "spawnRot": 0, "rows": [2]}, {"cells": [[9, 2], [10, 2], [11, 2], [12, 2], [13, 2], [14, 2], [15, 2], [16, 2]], "miles": 8, "cumMiles": 66.1, "date": "May 17, 2025", "isoDate": "2025-05-17", "month": "May 2025", "h": 60, "s": 70, "l": 50, "spawnCol": 13, "spawnRot": 0, "rows": [2]}, {"cells": [[17, 2], [18, 2], [19, 2], [20, 2], [21, 2], [22, 2]], "miles": 6, "cumMiles": 71.65, "date": "May 20, 2025", "isoDate": "2025-05-20", "month": "May 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 19, "spawnRot": 3, "rows": [2]}, {"cells": [[23, 2], [24, 2]], "miles": 2, "cumMiles": 73.97, "date": "May 23, 2025", "isoDate": "2025-05-23", "month": "May 2025", "h": 200, "s": 80, "l": 55, "spawnCol": 2, "spawnRot": 0, "rows": [2]}, {"cells": [[25, 2], [25, 3], [24, 3]], "miles": 3, "cumMiles": 76.52, "date": "May 23, 2025", "isoDate": "2025-05-23", "month": "May 2025", "h": 190, "s": 75, "l": 50, "spawnCol": 10, "spawnRot": 3, "rows": [2, 3]}, {"cells": [[23, 3], [22, 3], [21, 3], [20, 3], [19, 3], [18, 3], [17, 3], [16, 3], [15, 3], [14, 3], [13, 3]], "miles": 11, "cumMiles": 87.23, "date": "May 25, 2025", "isoDate": "2025-05-25", "month": "May 2025", "h": 15, "s": 80, "l": 50, "spawnCol": 3, "spawnRot": 0, "rows": [3]}, {"cells": [[12, 3], [11, 3], [10, 3], [9, 3], [8, 3]], "miles": 5, "cumMiles": 92.04, "date": "May 28, 2025", "isoDate": "2025-05-28", "month": "May 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 2, "spawnRot": 1, "rows": [3]}, {"cells": [[7, 3], [6, 3], [5, 3], [4, 3], [3, 3], [2, 3], [1, 3], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4]], "miles": 12, "cumMiles": 104.51, "date": "May 31, 2025", "isoDate": "2025-05-31", "month": "May 2025", "h": 350, "s": 75, "l": 55, "spawnCol": 4, "spawnRot": 0, "rows": [3, 4]}, {"cells": [[4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [9, 4]], "miles": 6, "cumMiles": 110.1, "date": "Jun 03, 2025", "isoDate": "2025-06-03", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 9, "spawnRot": 3, "rows": [4]}, {"cells": [[10, 4], [11, 4], [12, 4], [13, 4], [14, 4], [15, 4], [16, 4], [17, 4], [18, 4], [19, 4], [20, 4], [21, 4]], "miles": 12, "cumMiles": 122.57, "date": "Jun 08, 2025", "isoDate": "2025-06-08", "month": "Jun 2025", "h": 350, "s": 75, "l": 55, "spawnCol": 18, "spawnRot": 3, "rows": [4]}, {"cells": [[22, 4], [23, 4], [24, 4], [25, 4], [25, 5]], "miles": 5, "cumMiles": 128.08, "date": "Jun 10, 2025", "isoDate": "2025-06-10", "month": "Jun 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 8, "spawnRot": 3, "rows": [4, 5]}, {"cells": [[24, 5], [23, 5], [22, 5], [21, 5], [20, 5], [19, 5]], "miles": 6, "cumMiles": 134.17, "date": "Jun 14, 2025", "isoDate": "2025-06-14", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 2, "rows": [5]}, {"cells": [[18, 5], [17, 5], [16, 5], [15, 5], [14, 5], [13, 5]], "miles": 6, "cumMiles": 140.41, "date": "Jun 17, 2025", "isoDate": "2025-06-17", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 3, "rows": [5]}, {"cells": [[12, 5], [11, 5], [10, 5], [9, 5], [8, 5], [7, 5]], "miles": 6, "cumMiles": 146.04, "date": "Jun 19, 2025", "isoDate": "2025-06-19", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 2, "rows": [5]}, {"cells": [[6, 5], [5, 5], [4, 5], [3, 5], [2, 5], [1, 5]], "miles": 6, "cumMiles": 152.11, "date": "Jun 21, 2025", "isoDate": "2025-06-21", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 3, "rows": [5]}, {"cells": [[0, 5], [0, 6], [1, 6], [2, 6], [3, 6], [4, 6]], "miles": 6, "cumMiles": 157.66, "date": "Jun 22, 2025", "isoDate": "2025-06-22", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 24, "spawnRot": 3, "rows": [5, 6]}, {"cells": [[5, 6], [6, 6], [7, 6], [8, 6], [9, 6], [10, 6]], "miles": 6, "cumMiles": 163.73, "date": "Jun 24, 2025", "isoDate": "2025-06-24", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 21, "spawnRot": 3, "rows": [6]}, {"cells": [[11, 6], [12, 6], [13, 6], [14, 6], [15, 6], [16, 6]], "miles": 6, "cumMiles": 169.28, "date": "Jun 26, 2025", "isoDate": "2025-06-26", "month": "Jun 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 16, "spawnRot": 3, "rows": [6]}, {"cells": [[17, 6], [18, 6], [19, 6], [20, 6], [21, 6], [22, 6]], "miles": 6, "cumMiles": 174.83, "date": "Jul 02, 2025", "isoDate": "2025-07-02", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 11, "spawnRot": 0, "rows": [6]}, {"cells": [[23, 6], [24, 6], [25, 6], [25, 7], [24, 7], [23, 7]], "miles": 6, "cumMiles": 180.4, "date": "Jul 04, 2025", "isoDate": "2025-07-04", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 24, "spawnRot": 1, "rows": [6, 7]}, {"cells": [[22, 7], [21, 7], [20, 7], [19, 7], [18, 7], [17, 7]], "miles": 6, "cumMiles": 185.96, "date": "Jul 07, 2025", "isoDate": "2025-07-07", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 23, "spawnRot": 0, "rows": [7]}, {"cells": [[16, 7], [15, 7], [14, 7], [13, 7], [12, 7], [11, 7]], "miles": 6, "cumMiles": 191.52, "date": "Jul 09, 2025", "isoDate": "2025-07-09", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 15, "spawnRot": 2, "rows": [7]}, {"cells": [[10, 7], [9, 7], [8, 7]], "miles": 3, "cumMiles": 194.05, "date": "Jul 10, 2025", "isoDate": "2025-07-10", "month": "Jul 2025", "h": 190, "s": 75, "l": 50, "spawnCol": 5, "spawnRot": 2, "rows": [7]}, {"cells": [[7, 7], [6, 7], [5, 7], [4, 7], [3, 7], [2, 7]], "miles": 6, "cumMiles": 199.6, "date": "Jul 12, 2025", "isoDate": "2025-07-12", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 3, "rows": [7]}, {"cells": [[1, 7], [0, 7], [0, 8], [1, 8], [2, 8], [3, 8], [4, 8], [5, 8]], "miles": 8, "cumMiles": 207.39, "date": "Jul 13, 2025", "isoDate": "2025-07-13", "month": "Jul 2025", "h": 60, "s": 70, "l": 50, "spawnCol": 2, "spawnRot": 3, "rows": [7, 8]}, {"cells": [[6, 8], [7, 8], [8, 8], [9, 8], [10, 8], [11, 8]], "miles": 6, "cumMiles": 213.0, "date": "Jul 14, 2025", "isoDate": "2025-07-14", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 12, "spawnRot": 2, "rows": [8]}, {"cells": [[12, 8], [13, 8], [14, 8], [15, 8], [16, 8], [17, 8]], "miles": 6, "cumMiles": 218.57, "date": "Jul 15, 2025", "isoDate": "2025-07-15", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 1, "rows": [8]}, {"cells": [[18, 8], [19, 8], [20, 8], [21, 8], [22, 8], [23, 8]], "miles": 6, "cumMiles": 224.12, "date": "Jul 16, 2025", "isoDate": "2025-07-16", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 18, "spawnRot": 0, "rows": [8]}, {"cells": [[24, 8], [25, 8], [25, 9], [24, 9], [23, 9], [22, 9]], "miles": 6, "cumMiles": 229.69, "date": "Jul 17, 2025", "isoDate": "2025-07-17", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 20, "spawnRot": 2, "rows": [8, 9]}, {"cells": [[21, 9], [20, 9], [19, 9], [18, 9], [17, 9], [16, 9]], "miles": 6, "cumMiles": 235.39, "date": "Jul 19, 2025", "isoDate": "2025-07-19", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 2, "rows": [9]}, {"cells": [[15, 9], [14, 9], [13, 9], [12, 9], [11, 9], [10, 9]], "miles": 6, "cumMiles": 241.52, "date": "Jul 20, 2025", "isoDate": "2025-07-20", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 7, "spawnRot": 3, "rows": [9]}, {"cells": [[9, 9], [8, 9], [7, 9], [6, 9], [5, 9], [4, 9]], "miles": 6, "cumMiles": 247.31, "date": "Jul 22, 2025", "isoDate": "2025-07-22", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 17, "spawnRot": 0, "rows": [9]}, {"cells": [[3, 9], [2, 9], [1, 9], [0, 9], [0, 10], [1, 10]], "miles": 6, "cumMiles": 252.86, "date": "Jul 23, 2025", "isoDate": "2025-07-23", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 20, "spawnRot": 2, "rows": [9, 10]}, {"cells": [[2, 10], [3, 10], [4, 10], [5, 10], [6, 10], [7, 10]], "miles": 6, "cumMiles": 258.95, "date": "Jul 25, 2025", "isoDate": "2025-07-25", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 15, "spawnRot": 1, "rows": [10]}, {"cells": [[8, 10], [9, 10], [10, 10], [11, 10], [12, 10], [13, 10]], "miles": 6, "cumMiles": 264.52, "date": "Jul 27, 2025", "isoDate": "2025-07-27", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 17, "spawnRot": 3, "rows": [10]}, {"cells": [[14, 10], [15, 10], [16, 10], [17, 10], [18, 10]], "miles": 5, "cumMiles": 270.01, "date": "Jul 28, 2025", "isoDate": "2025-07-28", "month": "Jul 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 5, "spawnRot": 1, "rows": [10]}, {"cells": [[19, 10], [20, 10], [21, 10], [22, 10], [23, 10], [24, 10]], "miles": 6, "cumMiles": 276.44, "date": "Jul 29, 2025", "isoDate": "2025-07-29", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 17, "spawnRot": 3, "rows": [10]}, {"cells": [[25, 10], [25, 11], [24, 11], [23, 11], [22, 11], [21, 11]], "miles": 6, "cumMiles": 282.03, "date": "Jul 30, 2025", "isoDate": "2025-07-30", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 12, "spawnRot": 3, "rows": [10, 11]}, {"cells": [[20, 11], [19, 11], [18, 11], [17, 11], [16, 11], [15, 11]], "miles": 6, "cumMiles": 287.64, "date": "Jul 31, 2025", "isoDate": "2025-07-31", "month": "Jul 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 0, "rows": [11]}, {"cells": [[14, 11], [13, 11], [12, 11], [11, 11], [10, 11], [9, 11], [8, 11], [7, 11], [6, 11], [5, 11], [4, 11], [3, 11]], "miles": 12, "cumMiles": 300.04, "date": "Aug 02, 2025", "isoDate": "2025-08-02", "month": "Aug 2025", "h": 350, "s": 75, "l": 55, "spawnCol": 4, "spawnRot": 3, "rows": [11]}, {"cells": [[2, 11], [1, 11], [0, 11], [0, 12], [1, 12], [2, 12]], "miles": 6, "cumMiles": 305.6, "date": "Aug 03, 2025", "isoDate": "2025-08-03", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 0, "rows": [11, 12]}, {"cells": [[3, 12], [4, 12], [5, 12], [6, 12], [7, 12], [8, 12]], "miles": 6, "cumMiles": 311.86, "date": "Aug 04, 2025", "isoDate": "2025-08-04", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 2, "rows": [12]}, {"cells": [[9, 12], [10, 12], [11, 12], [12, 12], [13, 12], [14, 12]], "miles": 6, "cumMiles": 317.42, "date": "Aug 05, 2025", "isoDate": "2025-08-05", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 21, "spawnRot": 2, "rows": [12]}, {"cells": [[15, 12], [16, 12], [17, 12], [18, 12], [19, 12], [20, 12]], "miles": 6, "cumMiles": 322.99, "date": "Aug 06, 2025", "isoDate": "2025-08-06", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 13, "spawnRot": 3, "rows": [12]}, {"cells": [[21, 12], [22, 12], [23, 12], [24, 12], [25, 12], [25, 13]], "miles": 6, "cumMiles": 328.53, "date": "Aug 07, 2025", "isoDate": "2025-08-07", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 0, "rows": [12, 13]}, {"cells": [[24, 13], [23, 13], [22, 13], [21, 13], [20, 13], [19, 13]], "miles": 6, "cumMiles": 334.61, "date": "Aug 08, 2025", "isoDate": "2025-08-08", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 19, "spawnRot": 0, "rows": [13]}, {"cells": [[18, 13], [17, 13], [16, 13], [15, 13], [14, 13], [13, 13]], "miles": 6, "cumMiles": 340.71, "date": "Aug 09, 2025", "isoDate": "2025-08-09", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 16, "spawnRot": 2, "rows": [13]}, {"cells": [[12, 13], [11, 13], [10, 13], [9, 13], [8, 13], [7, 13]], "miles": 6, "cumMiles": 346.28, "date": "Aug 10, 2025", "isoDate": "2025-08-10", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 22, "spawnRot": 0, "rows": [13]}, {"cells": [[6, 13], [5, 13], [4, 13], [3, 13], [2, 13], [1, 13]], "miles": 6, "cumMiles": 351.86, "date": "Aug 11, 2025", "isoDate": "2025-08-11", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 2, "spawnRot": 3, "rows": [13]}, {"cells": [[0, 13], [0, 14], [1, 14], [2, 14], [3, 14], [4, 14]], "miles": 6, "cumMiles": 357.43, "date": "Aug 12, 2025", "isoDate": "2025-08-12", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 3, "rows": [13, 14]}, {"cells": [[5, 14], [6, 14], [7, 14], [8, 14], [9, 14], [10, 14]], "miles": 6, "cumMiles": 363.01, "date": "Aug 14, 2025", "isoDate": "2025-08-14", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 2, "spawnRot": 3, "rows": [14]}, {"cells": [[11, 14], [12, 14], [13, 14], [14, 14], [15, 14], [16, 14]], "miles": 6, "cumMiles": 368.58, "date": "Aug 15, 2025", "isoDate": "2025-08-15", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 2, "rows": [14]}, {"cells": [[17, 14], [18, 14], [19, 14], [20, 14], [21, 14], [22, 14]], "miles": 6, "cumMiles": 374.28, "date": "Aug 16, 2025", "isoDate": "2025-08-16", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 3, "rows": [14]}, {"cells": [[23, 14], [24, 14], [25, 14], [25, 15], [24, 15], [23, 15]], "miles": 6, "cumMiles": 379.85, "date": "Aug 18, 2025", "isoDate": "2025-08-18", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 2, "rows": [14, 15]}, {"cells": [[22, 15], [21, 15], [20, 15], [19, 15], [18, 15], [17, 15]], "miles": 6, "cumMiles": 385.39, "date": "Aug 23, 2025", "isoDate": "2025-08-23", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 13, "spawnRot": 2, "rows": [15]}, {"cells": [[16, 15], [15, 15], [14, 15], [13, 15], [12, 15], [11, 15]], "miles": 6, "cumMiles": 391.28, "date": "Aug 24, 2025", "isoDate": "2025-08-24", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 0, "spawnRot": 1, "rows": [15]}, {"cells": [[10, 15], [9, 15], [8, 15], [7, 15], [6, 15], [5, 15]], "miles": 6, "cumMiles": 397.15, "date": "Aug 26, 2025", "isoDate": "2025-08-26", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 13, "spawnRot": 0, "rows": [15]}, {"cells": [[4, 15], [3, 15], [2, 15], [1, 15], [0, 15], [0, 16]], "miles": 6, "cumMiles": 402.72, "date": "Aug 27, 2025", "isoDate": "2025-08-27", "month": "Aug 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 22, "spawnRot": 1, "rows": [15, 16]}, {"cells": [[1, 16], [2, 16], [3, 16], [4, 16], [5, 16], [6, 16], [7, 16], [8, 16], [9, 16], [10, 16], [11, 16], [12, 16]], "miles": 12, "cumMiles": 414.81, "date": "Aug 28, 2025", "isoDate": "2025-08-28", "month": "Aug 2025", "h": 350, "s": 75, "l": 55, "spawnCol": 11, "spawnRot": 1, "rows": [16]}, {"cells": [[13, 16], [14, 16], [15, 16], [16, 16], [17, 16]], "miles": 5, "cumMiles": 420.3, "date": "Aug 30, 2025", "isoDate": "2025-08-30", "month": "Aug 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 23, "spawnRot": 0, "rows": [16]}, {"cells": [[18, 16], [19, 16], [20, 16], [21, 16], [22, 16], [23, 16]], "miles": 6, "cumMiles": 425.84, "date": "Sep 03, 2025", "isoDate": "2025-09-03", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 20, "spawnRot": 0, "rows": [16]}, {"cells": [[24, 16], [25, 16], [25, 17], [24, 17], [23, 17]], "miles": 5, "cumMiles": 431.23, "date": "Sep 04, 2025", "isoDate": "2025-09-04", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 24, "spawnRot": 3, "rows": [16, 17]}, {"cells": [[22, 17], [21, 17], [20, 17], [19, 17], [18, 17]], "miles": 5, "cumMiles": 436.6, "date": "Sep 05, 2025", "isoDate": "2025-09-05", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 17, "spawnRot": 2, "rows": [17]}, {"cells": [[17, 17], [16, 17], [15, 17], [14, 17], [13, 17], [12, 17]], "miles": 6, "cumMiles": 442.17, "date": "Sep 06, 2025", "isoDate": "2025-09-06", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 4, "spawnRot": 2, "rows": [17]}, {"cells": [[11, 17], [10, 17], [9, 17], [8, 17], [7, 17]], "miles": 5, "cumMiles": 447.62, "date": "Sep 08, 2025", "isoDate": "2025-09-08", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 24, "spawnRot": 3, "rows": [17]}, {"cells": [[6, 17], [5, 17], [4, 17], [3, 17], [2, 17]], "miles": 5, "cumMiles": 452.95, "date": "Sep 09, 2025", "isoDate": "2025-09-09", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 11, "spawnRot": 1, "rows": [17]}, {"cells": [[1, 17], [0, 17], [0, 18], [1, 18], [2, 18], [3, 18]], "miles": 6, "cumMiles": 458.5, "date": "Sep 12, 2025", "isoDate": "2025-09-12", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 17, "spawnRot": 2, "rows": [17, 18]}, {"cells": [[4, 18], [5, 18], [6, 18], [7, 18], [8, 18], [9, 18]], "miles": 6, "cumMiles": 464.22, "date": "Sep 13, 2025", "isoDate": "2025-09-13", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 16, "spawnRot": 0, "rows": [18]}, {"cells": [[10, 18], [11, 18], [12, 18], [13, 18], [14, 18], [15, 18]], "miles": 6, "cumMiles": 469.8, "date": "Sep 14, 2025", "isoDate": "2025-09-14", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 20, "spawnRot": 1, "rows": [18]}, {"cells": [[16, 18], [17, 18], [18, 18], [19, 18], [20, 18]], "miles": 5, "cumMiles": 475.1, "date": "Sep 16, 2025", "isoDate": "2025-09-16", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 25, "spawnRot": 3, "rows": [18]}, {"cells": [[21, 18], [22, 18], [23, 18], [24, 18], [25, 18], [25, 19]], "miles": 6, "cumMiles": 480.64, "date": "Sep 17, 2025", "isoDate": "2025-09-17", "month": "Sep 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 13, "spawnRot": 0, "rows": [18, 19]}, {"cells": [[24, 19], [23, 19], [22, 19], [21, 19], [20, 19]], "miles": 5, "cumMiles": 486.12, "date": "Sep 18, 2025", "isoDate": "2025-09-18", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 23, "spawnRot": 1, "rows": [19]}, {"cells": [[19, 19], [18, 19], [17, 19], [16, 19], [15, 19]], "miles": 5, "cumMiles": 491.43, "date": "Sep 19, 2025", "isoDate": "2025-09-19", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 14, "spawnRot": 0, "rows": [19]}, {"cells": [[14, 19], [13, 19], [12, 19], [11, 19], [10, 19]], "miles": 5, "cumMiles": 496.79, "date": "Sep 21, 2025", "isoDate": "2025-09-21", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 11, "spawnRot": 3, "rows": [19]}, {"cells": [[9, 19], [8, 19], [7, 19], [6, 19], [5, 19]], "miles": 5, "cumMiles": 502.13, "date": "Sep 22, 2025", "isoDate": "2025-09-22", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 23, "spawnRot": 3, "rows": [19]}, {"cells": [[4, 19], [3, 19], [2, 19], [1, 19], [0, 19]], "miles": 5, "cumMiles": 507.5, "date": "Sep 23, 2025", "isoDate": "2025-09-23", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 9, "spawnRot": 3, "rows": [19]}, {"cells": [[0, 20], [1, 20], [2, 20], [3, 20], [4, 20]], "miles": 5, "cumMiles": 512.82, "date": "Sep 24, 2025", "isoDate": "2025-09-24", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 25, "spawnRot": 0, "rows": [20]}, {"cells": [[5, 20], [6, 20], [7, 20], [8, 20], [9, 20]], "miles": 5, "cumMiles": 518.15, "date": "Sep 25, 2025", "isoDate": "2025-09-25", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 5, "spawnRot": 2, "rows": [20]}, {"cells": [[10, 20], [11, 20], [12, 20], [13, 20], [14, 20]], "miles": 5, "cumMiles": 523.45, "date": "Sep 26, 2025", "isoDate": "2025-09-26", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 16, "spawnRot": 1, "rows": [20]}, {"cells": [[15, 20], [16, 20], [17, 20], [18, 20], [19, 20]], "miles": 5, "cumMiles": 528.76, "date": "Sep 29, 2025", "isoDate": "2025-09-29", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 0, "rows": [20]}, {"cells": [[20, 20], [21, 20], [22, 20], [23, 20], [24, 20]], "miles": 5, "cumMiles": 534.22, "date": "Sep 30, 2025", "isoDate": "2025-09-30", "month": "Sep 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 17, "spawnRot": 2, "rows": [20]}, {"cells": [[25, 20], [25, 21]], "miles": 2, "cumMiles": 536.53, "date": "Oct 01, 2025", "isoDate": "2025-10-01", "month": "Oct 2025", "h": 200, "s": 80, "l": 55, "spawnCol": 7, "spawnRot": 2, "rows": [20, 21]}, {"cells": [[24, 21], [23, 21], [22, 21], [21, 21], [20, 21]], "miles": 5, "cumMiles": 541.82, "date": "Oct 02, 2025", "isoDate": "2025-10-02", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 2, "spawnRot": 2, "rows": [21]}, {"cells": [[19, 21], [18, 21], [17, 21], [16, 21], [15, 21]], "miles": 5, "cumMiles": 547.09, "date": "Oct 04, 2025", "isoDate": "2025-10-04", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 16, "spawnRot": 1, "rows": [21]}, {"cells": [[14, 21], [13, 21], [12, 21], [11, 21], [10, 21], [9, 21]], "miles": 6, "cumMiles": 553.23, "date": "Oct 05, 2025", "isoDate": "2025-10-05", "month": "Oct 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 2, "rows": [21]}, {"cells": [[8, 21], [7, 21], [6, 21], [5, 21], [4, 21]], "miles": 5, "cumMiles": 558.51, "date": "Oct 06, 2025", "isoDate": "2025-10-06", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 8, "spawnRot": 3, "rows": [21]}, {"cells": [[3, 21], [2, 21], [1, 21], [0, 21], [0, 22], [1, 22]], "miles": 6, "cumMiles": 564.22, "date": "Oct 07, 2025", "isoDate": "2025-10-07", "month": "Oct 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 0, "rows": [21, 22]}, {"cells": [[2, 22], [3, 22], [4, 22], [5, 22], [6, 22]], "miles": 5, "cumMiles": 569.49, "date": "Oct 08, 2025", "isoDate": "2025-10-08", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 6, "spawnRot": 1, "rows": [22]}, {"cells": [[7, 22], [8, 22], [9, 22], [10, 22], [11, 22]], "miles": 5, "cumMiles": 574.79, "date": "Oct 10, 2025", "isoDate": "2025-10-10", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 24, "spawnRot": 0, "rows": [22]}, {"cells": [[12, 22], [13, 22], [14, 22], [15, 22], [16, 22], [17, 22]], "miles": 6, "cumMiles": 580.37, "date": "Oct 13, 2025", "isoDate": "2025-10-13", "month": "Oct 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 2, "rows": [22]}, {"cells": [[18, 22], [19, 22], [20, 22], [21, 22], [22, 22]], "miles": 5, "cumMiles": 585.82, "date": "Oct 14, 2025", "isoDate": "2025-10-14", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 18, "spawnRot": 1, "rows": [22]}, {"cells": [[23, 22], [24, 22], [25, 22], [25, 23], [24, 23]], "miles": 5, "cumMiles": 591.16, "date": "Oct 15, 2025", "isoDate": "2025-10-15", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 2, "spawnRot": 2, "rows": [22, 23]}, {"cells": [[23, 23], [22, 23], [21, 23], [20, 23], [19, 23], [18, 23]], "miles": 6, "cumMiles": 597.37, "date": "Oct 19, 2025", "isoDate": "2025-10-19", "month": "Oct 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 2, "spawnRot": 2, "rows": [23]}, {"cells": [[17, 23], [16, 23], [15, 23], [14, 23], [13, 23]], "miles": 5, "cumMiles": 602.88, "date": "Oct 21, 2025", "isoDate": "2025-10-21", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 17, "spawnRot": 1, "rows": [23]}, {"cells": [[12, 23], [11, 23], [10, 23], [9, 23], [8, 23]], "miles": 5, "cumMiles": 608.11, "date": "Oct 22, 2025", "isoDate": "2025-10-22", "month": "Oct 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 25, "spawnRot": 1, "rows": [23]}, {"cells": [[7, 23], [6, 23], [5, 23], [4, 23], [3, 23]], "miles": 5, "cumMiles": 613.61, "date": "Nov 02, 2025", "isoDate": "2025-11-02", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 25, "spawnRot": 3, "rows": [23]}, {"cells": [[2, 23], [1, 23], [0, 23], [0, 24], [1, 24]], "miles": 5, "cumMiles": 618.94, "date": "Nov 05, 2025", "isoDate": "2025-11-05", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 15, "spawnRot": 3, "rows": [23, 24]}, {"cells": [[2, 24], [3, 24], [4, 24], [5, 24], [6, 24], [7, 24]], "miles": 6, "cumMiles": 624.48, "date": "Nov 07, 2025", "isoDate": "2025-11-07", "month": "Nov 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 24, "spawnRot": 0, "rows": [24]}, {"cells": [[8, 24], [9, 24], [10, 24], [11, 24], [12, 24]], "miles": 5, "cumMiles": 629.2, "date": "Nov 08, 2025", "isoDate": "2025-11-08", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 8, "spawnRot": 3, "rows": [24]}, {"cells": [[13, 24], [14, 24], [15, 24], [16, 24], [17, 24]], "miles": 5, "cumMiles": 634.15, "date": "Nov 15, 2025", "isoDate": "2025-11-15", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 3, "rows": [24]}, {"cells": [[18, 24], [19, 24], [20, 24], [21, 24], [22, 24], [23, 24]], "miles": 6, "cumMiles": 639.68, "date": "Nov 16, 2025", "isoDate": "2025-11-16", "month": "Nov 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 7, "spawnRot": 1, "rows": [24]}, {"cells": [[24, 24], [25, 24], [25, 25], [24, 25], [23, 25]], "miles": 5, "cumMiles": 644.48, "date": "Nov 23, 2025", "isoDate": "2025-11-23", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 19, "spawnRot": 0, "rows": [24, 25]}, {"cells": [[22, 25], [21, 25], [20, 25], [19, 25]], "miles": 4, "cumMiles": 648.15, "date": "Nov 28, 2025", "isoDate": "2025-11-28", "month": "Nov 2025", "h": 170, "s": 70, "l": 48, "spawnCol": 25, "spawnRot": 3, "rows": [25]}, {"cells": [[18, 25], [17, 25], [16, 25], [15, 25], [14, 25]], "miles": 5, "cumMiles": 653.47, "date": "Nov 30, 2025", "isoDate": "2025-11-30", "month": "Nov 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 0, "rows": [25]}, {"cells": [[13, 25], [12, 25], [11, 25], [10, 25], [9, 25]], "miles": 5, "cumMiles": 658.6, "date": "Dec 06, 2025", "isoDate": "2025-12-06", "month": "Dec 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 22, "spawnRot": 0, "rows": [25]}, {"cells": [[8, 25], [7, 25], [6, 25], [5, 25], [4, 25]], "miles": 5, "cumMiles": 663.95, "date": "Dec 12, 2025", "isoDate": "2025-12-12", "month": "Dec 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 11, "spawnRot": 3, "rows": [25]}, {"cells": [[3, 25], [2, 25], [1, 25], [0, 25], [0, 26]], "miles": 5, "cumMiles": 669.29, "date": "Dec 14, 2025", "isoDate": "2025-12-14", "month": "Dec 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 11, "spawnRot": 3, "rows": [25, 26]}, {"cells": [[1, 26], [2, 26], [3, 26], [4, 26], [5, 26], [6, 26]], "miles": 6, "cumMiles": 674.82, "date": "Dec 28, 2025", "isoDate": "2025-12-28", "month": "Dec 2025", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 2, "rows": [26]}, {"cells": [[7, 26], [8, 26], [9, 26], [10, 26], [11, 26]], "miles": 5, "cumMiles": 680.19, "date": "Dec 29, 2025", "isoDate": "2025-12-29", "month": "Dec 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 6, "spawnRot": 3, "rows": [26]}, {"cells": [[12, 26], [13, 26], [14, 26], [15, 26], [16, 26]], "miles": 5, "cumMiles": 685.53, "date": "Dec 30, 2025", "isoDate": "2025-12-30", "month": "Dec 2025", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 1, "rows": [26]}, {"cells": [[17, 26], [18, 26], [19, 26], [20, 26], [21, 26]], "miles": 5, "cumMiles": 690.87, "date": "Jan 01, 2026", "isoDate": "2026-01-01", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 5, "spawnRot": 3, "rows": [26]}, {"cells": [[22, 26], [23, 26], [24, 26], [25, 26], [25, 27], [24, 27]], "miles": 6, "cumMiles": 696.4, "date": "Jan 03, 2026", "isoDate": "2026-01-03", "month": "Jan 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 25, "spawnRot": 0, "rows": [26, 27]}, {"cells": [[23, 27], [22, 27], [21, 27], [20, 27], [19, 27]], "miles": 5, "cumMiles": 701.83, "date": "Jan 04, 2026", "isoDate": "2026-01-04", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 13, "spawnRot": 3, "rows": [27]}, {"cells": [[18, 27], [17, 27], [16, 27], [15, 27], [14, 27]], "miles": 5, "cumMiles": 707.25, "date": "Jan 10, 2026", "isoDate": "2026-01-10", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 16, "spawnRot": 2, "rows": [27]}, {"cells": [[13, 27], [12, 27], [11, 27], [10, 27], [9, 27]], "miles": 5, "cumMiles": 712.6, "date": "Jan 11, 2026", "isoDate": "2026-01-11", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 5, "spawnRot": 3, "rows": [27]}, {"cells": [[8, 27], [7, 27], [6, 27], [5, 27], [4, 27]], "miles": 5, "cumMiles": 718.02, "date": "Jan 16, 2026", "isoDate": "2026-01-16", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 11, "spawnRot": 0, "rows": [27]}, {"cells": [[3, 27], [2, 27], [1, 27], [0, 27], [0, 28], [1, 28]], "miles": 6, "cumMiles": 723.86, "date": "Jan 17, 2026", "isoDate": "2026-01-17", "month": "Jan 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 9, "spawnRot": 0, "rows": [27, 28]}, {"cells": [[2, 28], [3, 28]], "miles": 2, "cumMiles": 726.09, "date": "Jan 18, 2026", "isoDate": "2026-01-18", "month": "Jan 2026", "h": 200, "s": 80, "l": 55, "spawnCol": 8, "spawnRot": 2, "rows": [28]}, {"cells": [[4, 28], [5, 28], [6, 28], [7, 28], [8, 28]], "miles": 5, "cumMiles": 731.41, "date": "Jan 23, 2026", "isoDate": "2026-01-23", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 1, "spawnRot": 3, "rows": [28]}, {"cells": [[9, 28], [10, 28]], "miles": 2, "cumMiles": 733.45, "date": "Jan 24, 2026", "isoDate": "2026-01-24", "month": "Jan 2026", "h": 200, "s": 80, "l": 55, "spawnCol": 1, "spawnRot": 3, "rows": [28]}, {"cells": [[11, 28], [12, 28]], "miles": 2, "cumMiles": 735.56, "date": "Jan 24, 2026", "isoDate": "2026-01-24", "month": "Jan 2026", "h": 200, "s": 80, "l": 55, "spawnCol": 9, "spawnRot": 0, "rows": [28]}, {"cells": [[13, 28], [14, 28], [15, 28], [16, 28], [17, 28]], "miles": 5, "cumMiles": 740.93, "date": "Jan 24, 2026", "isoDate": "2026-01-24", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 14, "spawnRot": 2, "rows": [28]}, {"cells": [[18, 28], [19, 28], [20, 28], [21, 28], [22, 28]], "miles": 5, "cumMiles": 746.32, "date": "Jan 25, 2026", "isoDate": "2026-01-25", "month": "Jan 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 7, "spawnRot": 3, "rows": [28]}, {"cells": [[23, 28], [24, 28], [25, 28], [25, 29], [24, 29], [23, 29]], "miles": 6, "cumMiles": 751.98, "date": "Jan 28, 2026", "isoDate": "2026-01-28", "month": "Jan 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 3, "rows": [28, 29]}, {"cells": [[22, 29], [21, 29], [20, 29]], "miles": 3, "cumMiles": 754.59, "date": "Jan 30, 2026", "isoDate": "2026-01-30", "month": "Jan 2026", "h": 190, "s": 75, "l": 50, "spawnCol": 18, "spawnRot": 2, "rows": [29]}, {"cells": [[19, 29], [18, 29], [17, 29]], "miles": 3, "cumMiles": 757.17, "date": "Jan 31, 2026", "isoDate": "2026-01-31", "month": "Jan 2026", "h": 190, "s": 75, "l": 50, "spawnCol": 7, "spawnRot": 3, "rows": [29]}, {"cells": [[16, 29], [15, 29], [14, 29], [13, 29], [12, 29]], "miles": 5, "cumMiles": 762.65, "date": "Feb 01, 2026", "isoDate": "2026-02-01", "month": "Feb 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 16, "spawnRot": 2, "rows": [29]}, {"cells": [[11, 29], [10, 29], [9, 29], [8, 29], [7, 29]], "miles": 5, "cumMiles": 767.95, "date": "Feb 04, 2026", "isoDate": "2026-02-04", "month": "Feb 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 0, "rows": [29]}, {"cells": [[6, 29], [5, 29], [4, 29], [3, 29], [2, 29]], "miles": 5, "cumMiles": 773.05, "date": "Feb 06, 2026", "isoDate": "2026-02-06", "month": "Feb 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 5, "spawnRot": 0, "rows": [29]}, {"cells": [[1, 29], [0, 29], [0, 30], [1, 30], [2, 30], [3, 30], [4, 30], [5, 30], [6, 30], [7, 30], [8, 30], [9, 30], [10, 30]], "miles": 13, "cumMiles": 785.95, "date": "Feb 08, 2026", "isoDate": "2026-02-08", "month": "Feb 2026", "h": 340, "s": 80, "l": 50, "spawnCol": 0, "spawnRot": 3, "rows": [29, 30]}, {"cells": [[11, 30], [12, 30], [13, 30], [14, 30], [15, 30], [16, 30]], "miles": 6, "cumMiles": 791.49, "date": "Feb 09, 2026", "isoDate": "2026-02-09", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 21, "spawnRot": 3, "rows": [30]}, {"cells": [[17, 30], [18, 30], [19, 30], [20, 30], [21, 30]], "miles": 5, "cumMiles": 796.98, "date": "Feb 11, 2026", "isoDate": "2026-02-11", "month": "Feb 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 23, "spawnRot": 1, "rows": [30]}, {"cells": [[22, 30], [23, 30], [24, 30], [25, 30], [25, 31], [24, 31]], "miles": 6, "cumMiles": 802.58, "date": "Feb 12, 2026", "isoDate": "2026-02-12", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 15, "spawnRot": 0, "rows": [30, 31]}, {"cells": [[23, 31], [22, 31], [21, 31], [20, 31], [19, 31], [18, 31]], "miles": 6, "cumMiles": 808.2, "date": "Feb 13, 2026", "isoDate": "2026-02-13", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 15, "spawnRot": 1, "rows": [31]}, {"cells": [[17, 31], [16, 31], [15, 31], [14, 31], [13, 31]], "miles": 5, "cumMiles": 813.65, "date": "Feb 14, 2026", "isoDate": "2026-02-14", "month": "Feb 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 10, "spawnRot": 2, "rows": [31]}, {"cells": [[12, 31], [11, 31], [10, 31], [9, 31], [8, 31], [7, 31]], "miles": 6, "cumMiles": 820.07, "date": "Feb 15, 2026", "isoDate": "2026-02-15", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 7, "spawnRot": 0, "rows": [31]}, {"cells": [[6, 31], [5, 31], [4, 31], [3, 31], [2, 31], [1, 31]], "miles": 6, "cumMiles": 826.35, "date": "Feb 16, 2026", "isoDate": "2026-02-16", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 14, "spawnRot": 2, "rows": [31]}, {"cells": [[0, 31], [0, 32], [1, 32], [2, 32], [3, 32], [4, 32]], "miles": 6, "cumMiles": 832.62, "date": "Feb 17, 2026", "isoDate": "2026-02-17", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 22, "spawnRot": 0, "rows": [31, 32]}, {"cells": [[5, 32], [6, 32], [7, 32], [8, 32], [9, 32], [10, 32]], "miles": 6, "cumMiles": 838.55, "date": "Feb 18, 2026", "isoDate": "2026-02-18", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 10, "spawnRot": 3, "rows": [32]}, {"cells": [[11, 32], [12, 32], [13, 32], [14, 32], [15, 32], [16, 32]], "miles": 6, "cumMiles": 844.74, "date": "Feb 19, 2026", "isoDate": "2026-02-19", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 7, "spawnRot": 0, "rows": [32]}, {"cells": [[17, 32], [18, 32], [19, 32], [20, 32], [21, 32], [22, 32]], "miles": 6, "cumMiles": 850.85, "date": "Feb 20, 2026", "isoDate": "2026-02-20", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 2, "rows": [32]}, {"cells": [[23, 32], [24, 32], [25, 32], [25, 33], [24, 33], [23, 33]], "miles": 6, "cumMiles": 857.23, "date": "Feb 21, 2026", "isoDate": "2026-02-21", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 5, "spawnRot": 3, "rows": [32, 33]}, {"cells": [[22, 33], [21, 33], [20, 33], [19, 33], [18, 33], [17, 33]], "miles": 6, "cumMiles": 863.72, "date": "Feb 22, 2026", "isoDate": "2026-02-22", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 11, "spawnRot": 3, "rows": [33]}, {"cells": [[16, 33], [15, 33], [14, 33], [13, 33], [12, 33], [11, 33], [10, 33]], "miles": 7, "cumMiles": 870.24, "date": "Feb 23, 2026", "isoDate": "2026-02-23", "month": "Feb 2026", "h": 110, "s": 65, "l": 45, "spawnCol": 1, "spawnRot": 0, "rows": [33]}, {"cells": [[9, 33], [8, 33], [7, 33], [6, 33], [5, 33], [4, 33]], "miles": 6, "cumMiles": 876.61, "date": "Feb 24, 2026", "isoDate": "2026-02-24", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 15, "spawnRot": 1, "rows": [33]}, {"cells": [[3, 33], [2, 33], [1, 33], [0, 33], [0, 34], [1, 34]], "miles": 6, "cumMiles": 882.13, "date": "Feb 25, 2026", "isoDate": "2026-02-25", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 0, "rows": [33, 34]}, {"cells": [[2, 34], [3, 34], [4, 34], [5, 34], [6, 34], [7, 34]], "miles": 6, "cumMiles": 888.44, "date": "Feb 26, 2026", "isoDate": "2026-02-26", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 8, "spawnRot": 1, "rows": [34]}, {"cells": [[8, 34], [9, 34], [10, 34], [11, 34], [12, 34], [13, 34]], "miles": 6, "cumMiles": 894.8, "date": "Feb 27, 2026", "isoDate": "2026-02-27", "month": "Feb 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 24, "spawnRot": 1, "rows": [34]}, {"cells": [[14, 34], [15, 34], [16, 34], [17, 34], [18, 34], [19, 34], [20, 34], [21, 34], [22, 34]], "miles": 9, "cumMiles": 903.98, "date": "Feb 28, 2026", "isoDate": "2026-02-28", "month": "Feb 2026", "h": 45, "s": 75, "l": 50, "spawnCol": 9, "spawnRot": 3, "rows": [34]}, {"cells": [[23, 34], [24, 34], [25, 34], [25, 35], [24, 35], [23, 35]], "miles": 6, "cumMiles": 909.56, "date": "Mar 02, 2026", "isoDate": "2026-03-02", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 14, "spawnRot": 1, "rows": [34, 35]}, {"cells": [[22, 35], [21, 35], [20, 35], [19, 35], [18, 35], [17, 35]], "miles": 6, "cumMiles": 915.94, "date": "Mar 03, 2026", "isoDate": "2026-03-03", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 9, "spawnRot": 0, "rows": [35]}, {"cells": [[16, 35], [15, 35], [14, 35], [13, 35], [12, 35], [11, 35]], "miles": 6, "cumMiles": 922.4, "date": "Mar 05, 2026", "isoDate": "2026-03-05", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 3, "spawnRot": 3, "rows": [35]}, {"cells": [[10, 35], [9, 35], [8, 35], [7, 35], [6, 35]], "miles": 5, "cumMiles": 927.23, "date": "Mar 07, 2026", "isoDate": "2026-03-07", "month": "Mar 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 19, "spawnRot": 2, "rows": [35]}, {"cells": [[5, 35], [4, 35], [3, 35], [2, 35], [1, 35], [0, 35]], "miles": 6, "cumMiles": 933.62, "date": "Mar 07, 2026", "isoDate": "2026-03-07", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 25, "spawnRot": 1, "rows": [35]}, {"cells": [[0, 36], [1, 36], [2, 36], [3, 36], [4, 36], [5, 36]], "miles": 6, "cumMiles": 939.98, "date": "Mar 08, 2026", "isoDate": "2026-03-08", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 16, "spawnRot": 0, "rows": [36]}, {"cells": [[6, 36], [7, 36], [8, 36], [9, 36], [10, 36], [11, 36]], "miles": 6, "cumMiles": 946.38, "date": "Mar 09, 2026", "isoDate": "2026-03-09", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 20, "spawnRot": 3, "rows": [36]}, {"cells": [[12, 36], [13, 36], [14, 36], [15, 36], [16, 36], [17, 36]], "miles": 6, "cumMiles": 952.77, "date": "Mar 10, 2026", "isoDate": "2026-03-10", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 13, "spawnRot": 3, "rows": [36]}, {"cells": [[18, 36], [19, 36], [20, 36], [21, 36], [22, 36], [23, 36]], "miles": 6, "cumMiles": 959.13, "date": "Mar 11, 2026", "isoDate": "2026-03-11", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 3, "spawnRot": 0, "rows": [36]}, {"cells": [[24, 36], [25, 36], [25, 37], [24, 37], [23, 37], [22, 37]], "miles": 6, "cumMiles": 965.62, "date": "Mar 12, 2026", "isoDate": "2026-03-12", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 18, "spawnRot": 3, "rows": [36, 37]}, {"cells": [[21, 37], [20, 37], [19, 37], [18, 37], [17, 37], [16, 37]], "miles": 6, "cumMiles": 972.02, "date": "Mar 13, 2026", "isoDate": "2026-03-13", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 24, "spawnRot": 3, "rows": [37]}, {"cells": [[15, 37], [14, 37], [13, 37], [12, 37], [11, 37], [10, 37]], "miles": 6, "cumMiles": 978.44, "date": "Mar 14, 2026", "isoDate": "2026-03-14", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 16, "spawnRot": 2, "rows": [37]}, {"cells": [[9, 37], [8, 37], [7, 37], [6, 37], [5, 37]], "miles": 5, "cumMiles": 983.55, "date": "Mar 14, 2026", "isoDate": "2026-03-14", "month": "Mar 2026", "h": 155, "s": 70, "l": 45, "spawnCol": 4, "spawnRot": 3, "rows": [37]}, {"cells": [[4, 37], [3, 37], [2, 37], [1, 37], [0, 37], [0, 38]], "miles": 6, "cumMiles": 989.55, "date": "Mar 16, 2026 *", "isoDate": "2026-03-16", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 4, "spawnRot": 1, "rows": [37, 38]}, {"cells": [[1, 38], [2, 38], [3, 38], [4, 38], [5, 38], [6, 38]], "miles": 6, "cumMiles": 995.55, "date": "Mar 17, 2026 *", "isoDate": "2026-03-17", "month": "Mar 2026", "h": 130, "s": 65, "l": 45, "spawnCol": 6, "spawnRot": 1, "rows": [38]}, {"cells": [[7, 38], [8, 38], [9, 38], [10, 38]], "miles": 4, "cumMiles": 1000.0, "date": "Mar 18, 2026 *", "isoDate": "2026-03-18", "month": "Mar 2026", "h": 170, "s": 70, "l": 48, "spawnCol": 1, "spawnRot": 1, "rows": [38]}];
+var ROW_COMPLETE = {"0": 4, "1": 8, "2": 13, "3": 16, "4": 19, "5": 24, "6": 28, "7": 33, "8": 37, "9": 41, "10": 46, "11": 49, "12": 53, "13": 58, "14": 62, "15": 66, "16": 70, "17": 75, "18": 79, "19": 84, "20": 90, "21": 95, "22": 100, "23": 105, "24": 110, "25": 115, "26": 120, "27": 125, "28": 132, "29": 138, "30": 141, "31": 146, "32": 150, "33": 154, "34": 158, "35": 162, "36": 167, "37": 171};  // row_number -> block index that completes it
+var SMILEY = {"11_10": 1, "12_10": 1, "13_10": 1, "8_11": 1, "9_11": 1, "10_11": 1, "11_11": 1, "12_11": 1, "13_11": 1, "14_11": 1, "15_11": 1, "16_11": 1, "7_12": 1, "8_12": 1, "9_12": 1, "10_12": 1, "11_12": 1, "12_12": 1, "13_12": 1, "14_12": 1, "15_12": 1, "16_12": 1, "17_12": 1, "6_13": 1, "7_13": 1, "8_13": 1, "9_13": 1, "10_13": 1, "11_13": 1, "12_13": 1, "13_13": 1, "14_13": 1, "15_13": 1, "16_13": 1, "17_13": 1, "18_13": 1, "5_14": 1, "6_14": 1, "7_14": 1, "8_14": 1, "9_14": 1, "10_14": 1, "11_14": 1, "12_14": 1, "13_14": 1, "14_14": 1, "15_14": 1, "16_14": 1, "17_14": 1, "18_14": 1, "19_14": 1, "4_15": 1, "5_15": 1, "6_15": 1, "7_15": 1, "8_15": 1, "9_15": 1, "10_15": 1, "11_15": 1, "12_15": 1, "13_15": 1, "14_15": 1, "15_15": 1, "16_15": 1, "17_15": 1, "18_15": 1, "19_15": 1, "20_15": 1, "4_16": 1, "5_16": 1, "6_16": 1, "7_16": 2, "8_16": 2, "9_16": 1, "10_16": 1, "11_16": 1, "12_16": 1, "13_16": 1, "14_16": 1, "15_16": 1, "16_16": 2, "17_16": 2, "18_16": 1, "19_16": 1, "20_16": 1, "4_17": 1, "5_17": 1, "6_17": 1, "7_17": 2, "8_17": 2, "9_17": 1, "10_17": 1, "11_17": 1, "12_17": 1, "13_17": 1, "14_17": 1, "15_17": 1, "16_17": 2, "17_17": 2, "18_17": 1, "19_17": 1, "20_17": 1, "3_18": 1, "4_18": 1, "5_18": 1, "6_18": 1, "7_18": 1, "8_18": 1, "9_18": 1, "10_18": 1, "11_18": 1, "12_18": 1, "13_18": 1, "14_18": 1, "15_18": 1, "16_18": 1, "17_18": 1, "18_18": 1, "19_18": 1, "20_18": 1, "21_18": 1, "3_19": 1, "4_19": 1, "5_19": 1, "6_19": 1, "7_19": 1, "8_19": 1, "9_19": 1, "10_19": 1, "11_19": 1, "12_19": 1, "13_19": 1, "14_19": 1, "15_19": 1, "16_19": 1, "17_19": 1, "18_19": 1, "19_19": 1, "20_19": 1, "21_19": 1, "3_20": 1, "4_20": 1, "5_20": 1, "6_20": 1, "7_20": 1, "8_20": 1, "9_20": 1, "10_20": 1, "11_20": 1, "12_20": 1, "13_20": 1, "14_20": 1, "15_20": 1, "16_20": 1, "17_20": 1, "18_20": 1, "19_20": 1, "20_20": 1, "21_20": 1, "4_21": 1, "5_21": 1, "6_21": 1, "7_21": 1, "8_21": 1, "9_21": 1, "10_21": 1, "11_21": 1, "12_21": 1, "13_21": 1, "14_21": 1, "15_21": 1, "16_21": 1, "17_21": 1, "18_21": 1, "19_21": 1, "20_21": 1, "4_22": 1, "5_22": 1, "6_22": 1, "7_22": 2, "8_22": 1, "9_22": 1, "10_22": 1, "11_22": 1, "12_22": 1, "13_22": 1, "14_22": 1, "15_22": 1, "16_22": 1, "17_22": 2, "18_22": 1, "19_22": 1, "20_22": 1, "4_23": 1, "5_23": 1, "6_23": 1, "7_23": 1, "8_23": 2, "9_23": 1, "10_23": 1, "11_23": 1, "12_23": 1, "13_23": 1, "14_23": 1, "15_23": 1, "16_23": 2, "17_23": 1, "18_23": 1, "19_23": 1, "20_23": 1, "5_24": 1, "6_24": 1, "7_24": 1, "8_24": 1, "9_24": 2, "10_24": 2, "11_24": 2, "12_24": 2, "13_24": 2, "14_24": 2, "15_24": 2, "16_24": 1, "17_24": 1, "18_24": 1, "19_24": 1, "6_25": 1, "7_25": 1, "8_25": 1, "9_25": 1, "10_25": 1, "11_25": 1, "12_25": 1, "13_25": 1, "14_25": 1, "15_25": 1, "16_25": 1, "17_25": 1, "18_25": 1, "7_26": 1, "8_26": 1, "9_26": 1, "10_26": 1, "11_26": 1, "12_26": 1, "13_26": 1, "14_26": 1, "15_26": 1, "16_26": 1, "17_26": 1, "8_27": 1, "9_27": 1, "10_27": 1, "11_27": 1, "12_27": 1, "13_27": 1, "14_27": 1, "15_27": 1, "16_27": 1, "11_28": 1, "12_28": 1, "13_28": 1};        // "col_row" -> 1 (face) or 2 (feature/dark)
+var TARGET = 1000;
+var TOTAL_ACT = 174;
+var GRID_W = 26;
+var GRID_H = 39;
+var CELL_PX = 37.3077;
+var FIRST_DATE = "2025-04-19";
+var FIRST_MONTH = "APR 2025";
+
+// Screen layout
+var SW = 1080, SH = 1920;
+var GRID_PX_W = GRID_W * CELL_PX;
+var GRID_PX_H = GRID_H * CELL_PX;
+// Grid bottom sits just above the legend area
+var GRID_BOTTOM_Y = SH - 75;
+var GRID_TOP_Y = GRID_BOTTOM_Y - GRID_PX_H;
+var GRID_LEFT = (SW - GRID_PX_W) / 2;
+
+// 3D: map pixel coords to world coords
+// Orthographic camera spans the full screen.
+// world_x = pixel_x - SW/2    (so centre=0)
+// world_y = SH/2 - pixel_y    (flip Y so up is positive)
+// In world space:
+//   grid bottom:  world_y = SH/2 - GRID_BOTTOM_Y
+//   grid top:     world_y = SH/2 - GRID_TOP_Y
+var WORLD_GRID_BOTTOM = SH / 2 - GRID_BOTTOM_Y;
+var WORLD_GRID_TOP    = SH / 2 - GRID_TOP_Y;
+var WORLD_GRID_LEFT   = GRID_LEFT - SW / 2;
+
+// CELL size in world units = CELL_PX (1:1 mapping with ortho camera)
+var CELL = CELL_PX;
+
+// Tilt angle for 3D depth effect
+var TILT = 0.22;  // ~13 degrees
+
+// Drop animation
+var DROP_FRAMES = 35;
+var SPAWN_INTERVAL = 8;
+
+// Impact effect: 0 = off, 1 = gentle, 3 = solid, 5 = heavy, 8 = earthquake
+var IMPACT = 3.5;
+// Spring physics for settle-back (stiffness and damping)
+var IMPACT_SPRING = 0.12;    // how hard the spring pulls back (0.05=slow, 0.2=snappy)
+var IMPACT_DAMPING = 0.78;   // velocity damping per frame (0.7=fast stop, 0.9=wobbly)
+// How far (in grid cells) the impact radiates
+var IMPACT_RADIUS = 6;
+
+// =============================================================
+var scene, camera, renderer, gridGroup;
+var orthoCamera, perspCamera;
+var blockGroups = [];
+var blockIdx = 0;
+var playing = false;
+var renderMode = false;
+var speed = 1;
+var globalFrame = 0;
+var sweepLight = null;
+
+// Intro sequence state
+var INTRO_FRAMES = 180;   // 6 seconds at 30fps
+var introDone = false;
+var hud3D = {};
+
+function init() {
+    if (scene) return;
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x080810);
+
+    // Orthographic camera: 1:1 with pixel coordinates (used for main animation)
+    orthoCamera = new THREE.OrthographicCamera(
+        -SW/2, SW/2,
+        SH/2, -SH/2,
+        1, 2000
+    );
+    orthoCamera.position.set(0, 0, 500);
+    orthoCamera.lookAt(0, 0, 0);
+
+    // Perspective camera for the intro flyover sequence
+    perspCamera = new THREE.PerspectiveCamera(29, SW / SH, 1, 5000);
+    perspCamera.position.set(340, 880, 750);
+    perspCamera.lookAt(new THREE.Vector3(0, 850, 0));
+
+    // Start with perspective for intro; switched to ortho after INTRO_FRAMES
+    camera = perspCamera;
+
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(SW, SH);
+    document.getElementById('c').prepend(renderer.domElement);
+
+    // Lighting — matching original sphere visualization
+    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+
+    var dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(100, 500, 300);
+    scene.add(dirLight);
+
+    var pointLight = new THREE.PointLight(0xffffff, 0.6, 1500);
+    pointLight.position.set(-200, 400, 200);
+    scene.add(pointLight);
+
+    var rimLight = new THREE.DirectionalLight(0x88ccff, 0.4);
+    rimLight.position.set(-100, 200, -300);
+    scene.add(rimLight);
+
+    // SWING LIGHT — single point behind camera, swings L-R every 16th walk
+    sweepLight = new THREE.PointLight(0xffeedd, 1.1, 2200, 1.5);
+    sweepLight.position.set(0, 300, 850);
+    scene.add(sweepLight);
+
+    // Grid container group - tilted slightly for 3D depth
+    gridGroup = new THREE.Group();
+    gridGroup.rotation.x = -TILT;
+    var gridCentreWorldY = (WORLD_GRID_BOTTOM + WORLD_GRID_TOP) / 2;
+    gridGroup.position.set(
+        WORLD_GRID_LEFT + GRID_PX_W / 2,
+        gridCentreWorldY,
+        0
+    );
+    scene.add(gridGroup);
+
+    // Spawn Y: very top of the screen in grid-local coords (+ a bit above)
+    // Screen top in world = SH/2.  Grid-local Y = worldY - gridCentreWorldY
+    window.SPAWN_LOCAL_Y = SH / 2 - gridCentreWorldY + CELL * 3;
+
+    // Floor line (bottom of grid, in grid-local coords)
+    var halfH = GRID_PX_H / 2;
+    var flGeo = new THREE.PlaneGeometry(GRID_PX_W + 4, 1.5);
+    var flMat = new THREE.MeshBasicMaterial({
+        color: 0x4CAF50, transparent: true, opacity: 0.25 });
+    var fl = new THREE.Mesh(flGeo, flMat);
+    fl.position.set(0, -halfH - 1, 0);
+    gridGroup.add(fl);
+
+    // Side boundary lines
+    for (var side = -1; side <= 1; side += 2) {
+        var sg = new THREE.PlaneGeometry(1, GRID_PX_H);
+        var sm = new THREE.MeshBasicMaterial({
+            color: 0x4CAF50, transparent: true, opacity: 0.1 });
+        var s = new THREE.Mesh(sg, sm);
+        s.position.set(side * GRID_PX_W / 2, 0, 0);
+        gridGroup.add(s);
+    }
+
+    buildLegend();
+    create3DHud();
+    // HTML HUD hidden during intro; 3D text takes its place
+    document.getElementById('hud').style.opacity = '0';
+    document.addEventListener('keydown', onKey);
+    requestAnimationFrame(tick);
+}
+
+function buildLegend() {
+    var legend = document.getElementById('legend');
+    var ranges = [[2,3,'2-3'],[4,5,'4-5'],[6,7,'6-7'],
+                  [8,9,'8-9'],[10,11,'10-11'],[12,14,'12-14']];
+    ranges.forEach(function(r) {
+        var b = BLOCKS.find(function(bl){
+            return bl.miles>=r[0] && bl.miles<=r[1]; });
+        if (!b) return;
+        var d=document.createElement('div'); d.className='leg';
+        var box=document.createElement('div'); box.className='leg-box';
+        box.style.background='hsla('+b.h+','+b.s+'%,'+b.l+'%,0.25)';
+        box.style.borderColor='hsl('+b.h+','+b.s+'%,'+b.l+'%)';
+        d.appendChild(box);
+        var t=document.createElement('span'); t.textContent=r[2]+' mi';
+        d.appendChild(t); legend.appendChild(d);
+    });
+}
+
+// =============================================================
+//  3D INTRO TEXT  —  canvas-texture planes positioned in world
+//  space matching the ortho HUD layout.
+//  world_x = screen_x - 540   world_y = 960 - screen_y
+// =============================================================
+function makeTextPlane(text, opts) {
+    var fontSize = opts.fontSize || 80;
+    var color    = opts.color    || '#ffffff';
+    var cw = opts.cw || 1024;
+    var ch = opts.ch || 256;
+    var canvas = document.createElement('canvas');
+    canvas.width = cw; canvas.height = ch;
+    var ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, cw, ch);
+    ctx.fillStyle = color;
+    ctx.font = '900 ' + fontSize + 'px "Segoe UI", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cw / 2, ch / 2);
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.needsUpdate = true;
+    var pw = opts.worldW || cw * 0.5;
+    var ph = opts.worldH || ch * 0.5;
+    var geo = new THREE.PlaneGeometry(pw, ph);
+    var mat = new THREE.MeshBasicMaterial({
+        map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide
+    });
+    var mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    scene.add(mesh);
+    return mesh;
+}
+
+function create3DHud() {
+    // Large "0" miles counter  (screen centre, top:45px → world_y≈860)
+    hud3D.miles = makeTextPlane('0', {
+        fontSize: 280, color: '#4CAF50',
+        cw: 512, ch: 512, worldW: 360, worldH: 360
+    });
+    hud3D.miles.position.set(0, 858, 5);
+
+    // "MILES WALKED" label  (top:170px → world_y≈777)
+    hud3D.label = makeTextPlane('MILES WALKED', {
+        fontSize: 46, color: 'rgba(255,255,255,0.6)',
+        cw: 1024, ch: 120, worldW: 700, worldH: 84
+    });
+    hud3D.label.position.set(0, 778, 5);
+
+    // Month/date  (top:215px → world_y≈721)
+    hud3D.month = makeTextPlane(FIRST_MONTH, {
+        fontSize: 92, color: '#ffffff',
+        cw: 1024, ch: 200, worldW: 800, worldH: 156
+    });
+    hud3D.month.position.set(0, 718, 5);
+
+    // "1 YEAR" text  (bars area — right-side label)
+    hud3D.yearLabel = makeTextPlane('1 YEAR', {
+        fontSize: 80, color: '#42A5F5',
+        cw: 560, ch: 130, worldW: 340, worldH: 80
+    });
+    hud3D.yearLabel.position.set(150, 641, 5);
+
+    // "365 days left" complement
+    hud3D.daysLeft = makeTextPlane('365 days left', {
+        fontSize: 58, color: 'rgba(255,255,255,0.50)',
+        cw: 640, ch: 110, worldW: 380, worldH: 66
+    });
+    hud3D.daysLeft.position.set(-160, 641, 5);
+
+    // Goal miles label — second bar row (top:315+bar+label ≈ 370px → world_y≈590)
+    hud3D.goalLabel = makeTextPlane(String(Math.round(TARGET)) + ' MILES', {
+        fontSize: 80, color: '#4CAF50',
+        cw: 640, ch: 130, worldW: 400, worldH: 80
+    });
+    hud3D.goalLabel.position.set(140, 592, 5);
+
+    // "0 mi" progress label — second bar row, left side
+    hud3D.milesProgress = makeTextPlane('0 mi', {
+        fontSize: 58, color: 'rgba(255,255,255,0.45)',
+        cw: 320, ch: 110, worldW: 180, worldH: 66
+    });
+    hud3D.milesProgress.position.set(-200, 592, 5);
+}
+
+// =============================================================
+//  INTRO CAMERA PATH  — perspective flyover before blocks spawn
+//
+//  Coordinate mapping  (ortho 1:1 → world):
+//    world_x = pixel_x - 540    world_y = 960 - pixel_y
+//
+//  Keyframes  (f = frame number, 0–180):
+//    0–60   : oblique close-up on "0 MILES WALKED"
+//    60–110 : sweep sideways past date / month
+//    110–148: zoom in on "1 YEAR" bar area
+//    148–168: camera sweeps DOWN revealing the empty grid
+//    168–180: settle at the ortho viewpoint, fade to black
+// =============================================================
+var INTRO_KEYS = [
+    // f=0:  Oblique from upper-right, well back so the full "0 MILES WALKED" block fits
+    {f:0,   px:520,  py:950,  pz:1400, lx:0,   ly:820, lz:0, fov:30},
+    // f:70:  Glide left past month date
+    {f:70,  px:-420, py:760,  pz:1300, lx:0,   ly:720, lz:0, fov:28},
+    // f:120: Zoom in on "1 YEAR / 1000 MILES" rows.
+    //        lx=160 centres on the right-side labels; fov=44 gives comfortable framing
+    {f:120, px:160,  py:655,  pz:700,  lx:160, ly:616, lz:0, fov:44},
+    // f:145: Begin pulling back — 3D text has already faded by this point
+    {f:145, px:0,    py:180,  pz:1250, lx:0,   ly:0,   lz:0, fov:55},
+    // f:168: Settle wide, camera level with scene centre
+    {f:168, px:0,    py:180,  pz:1250, lx:0,   ly:0,   lz:0, fov:60},
+    {f:180, px:0,    py:180,  pz:1250, lx:0,   ly:0,   lz:0, fov:60},
+];
+
+function introCamLerp(f) {
+    var keys = INTRO_KEYS;
+    var k0 = keys[0], k1 = keys[keys.length - 1];
+    for (var i = 0; i < keys.length - 1; i++) {
+        if (f >= keys[i].f && f < keys[i + 1].f) {
+            k0 = keys[i]; k1 = keys[i + 1]; break;
+        }
+    }
+    var span = k1.f - k0.f;
+    var t = span > 0 ? Math.max(0, Math.min(1, (f - k0.f) / span)) : 1;
+    t = t * t * (3 - 2 * t); // smoothstep
+    return {
+        px:  k0.px  + (k1.px  - k0.px)  * t,
+        py:  k0.py  + (k1.py  - k0.py)  * t,
+        pz:  k0.pz  + (k1.pz  - k0.pz)  * t,
+        lx:  k0.lx  + (k1.lx  - k0.lx)  * t,
+        ly:  k0.ly  + (k1.ly  - k0.ly)  * t,
+        lz:  k0.lz  + (k1.lz  - k0.lz)  * t,
+        fov: k0.fov + (k1.fov - k0.fov) * t,
+    };
+}
+
+function updateIntroCam(f) {
+    var c = introCamLerp(f);
+    perspCamera.position.set(c.px, c.py, c.pz);
+    perspCamera.lookAt(c.lx, c.ly, c.lz);
+    perspCamera.fov = c.fov;
+    perspCamera.updateProjectionMatrix();
+
+    // 3D HUD opacity:
+    //   0-15:   fade in from 0
+    //   15-125: fully visible
+    //   125-145: fade OUT before pullback (so text doesn't float off screen)
+    var hudAlpha;
+    if (f < 15)       hudAlpha = f / 15;
+    else if (f < 125) hudAlpha = 1;
+    else if (f < 145) hudAlpha = 1 - (f - 125) / 20;
+    else              hudAlpha = 0;
+
+    Object.keys(hud3D).forEach(function(k) {
+        var m = hud3D[k];
+        m.visible = hudAlpha > 0;
+        if (m.material) m.material.opacity = hudAlpha;
+    });
+
+    // Black overlay: starts opaque, clears by frame 15, returns to black 165-180
+    var fadeEl = document.getElementById('intro-fade');
+    if (fadeEl) {
+        if (f < 15) {
+            fadeEl.style.opacity = String(1 - f / 15);
+        } else if (f >= 165) {
+            fadeEl.style.opacity = String(Math.min((f - 165) / 15, 1));
+        } else {
+            fadeEl.style.opacity = '0';
+        }
+    }
+}
+
+// =============================================================
+//  GRID COORD → LOCAL WORLD COORD
+//  Grid (0,0) = bottom-left.  In grid-local space the centre
+//  is at (0,0), so bottom-left = (-W/2, -H/2).
+// =============================================================
+function gridToLocal(col, row) {
+    var x = (col + 0.5) * CELL - GRID_PX_W / 2;
+    var y = (row + 0.5) * CELL - GRID_PX_H / 2;
+    return [x, y];
+}
+
+// =============================================================
+//  CUSHION GEOMETRY
+//  Box with flat sides/back and a spherically bulged front face.
+//  segs: subdivisions on the front face (higher = smoother bulge)
+//  bulge: how far the front face centre protrudes beyond the box edge
+// =============================================================
+function createCushionGeo(w, h, d, segs, bulge) {
+    var geo = new THREE.BoxGeometry(w, h, d, segs, segs, 1);
+    var pos = geo.attributes.position;
+    var halfD = d / 2;
+    var eps = d * 0.02 + 0.001;  // tolerance for front-face z comparison
+    for (var vi = 0; vi < pos.count; vi++) {
+        var z = pos.getZ(vi);
+        if (z > halfD - eps) {          // front face only
+            var nx = pos.getX(vi) / (w / 2);
+            var ny = pos.getY(vi) / (h / 2);
+            var r2 = Math.min(1, nx * nx + ny * ny);
+            pos.setZ(vi, z + bulge * (1 - r2));
+        }
+    }
+    pos.needsUpdate = true;
+    geo.computeVertexNormals();
+    return geo;
+}
+
+// =============================================================
+//  PIECE CREATION
+// =============================================================
+// Opacity: blocks start SOLID METALLIC and fade to WIREFRAME when row completes
+var FACE_SOLID = 0.9;    // face opacity when solid
+var WIRE_SOLID = 0.18;   // thin wire when fresh (WebGL locks linewidth to 1px; low opacity = visually thinner)
+var EMIS_SOLID = 0.4;    // emissive intensity when solid
+var FACE_WIRE = 0.10;    // very faint fill when fully faded
+var WIRE_WIRE = 0.45;    // edge opacity when faded
+var EMIS_WIRE = 0.08;    // emissive when faded
+var FADE_FRAMES = 30;    // solid→wireframe fade duration
+
+// Depth-fade constants
+var DEPTH_GREY_ROWS  = 4;   // rows buried before fully grey
+var DEPTH_GREY = new THREE.Color(0x606060);  // mid-grey target
+
+// Track row completion state
+var rowCompleted = {};   // row -> globalFrame when completed
+
+function createPiece(data, birthFrame) {
+    var group = new THREE.Group();
+    var color = new THREE.Color();
+    color.setHSL(data.h/360, data.s/100, data.l/100);
+
+    // Piece centre in grid-local coords
+    var cx = 0, cy = 0;
+    for (var i = 0; i < data.cells.length; i++) {
+        var p = gridToLocal(data.cells[i][0], data.cells[i][1]);
+        cx += p[0]; cy += p[1];
+    }
+    cx /= data.cells.length;
+    cy /= data.cells.length;
+
+    var cs = CELL * 0.90;
+    var cubeD  = cs * 0.42;           // block depth (shallower than width)
+    var bulge  = cubeD * 0.68;        // front-face dome height
+
+    for (var i = 0; i < data.cells.length; i++) {
+        var p = gridToLocal(data.cells[i][0], data.cells[i][1]);
+        var lx = p[0] - cx;
+        var ly = p[1] - cy;
+
+        // Cushion geometry: flat sides/back, curved front face
+        var geo = createCushionGeo(cs, cs, cubeD, 8, bulge);
+
+        var fm = new THREE.MeshStandardMaterial({
+            color: color,
+            emissive: color,
+            emissiveIntensity: 0.4,
+            transparent: true,
+            opacity: 0,
+            metalness: 0.2,
+            roughness: 0.35,
+        });
+        var fmesh = new THREE.Mesh(geo, fm);
+
+        // Edges wireframe: EdgesGeometry = clean 12-edge box outline, NO face diagonals
+        var edgesGeo = new THREE.EdgesGeometry(
+            new THREE.BoxGeometry(cs * 1.001, cs * 1.001, cubeD * 1.001));
+        var wm = new THREE.LineBasicMaterial({
+            color: color, transparent: true, opacity: 0 });
+        var wmesh = new THREE.LineSegments(edgesGeo, wm);
+        wmesh.userData.wireType = 'edges';
+
+        // Full wireframe (includes face diagonals = X) — hidden until end flash
+        var fullWireGeo = new THREE.WireframeGeometry(
+            new THREE.BoxGeometry(cs * 1.001, cs * 1.001, cubeD * 1.001));
+        var fwm = new THREE.LineBasicMaterial({
+            color: color, transparent: true, opacity: 0 });
+        var fwmesh = new THREE.LineSegments(fullWireGeo, fwm);
+        fwmesh.userData.wireType = 'full';
+        fwmesh.visible = false;
+
+        fmesh.position.set(lx, ly, 0);
+        wmesh.position.set(lx, ly, 0);
+        fwmesh.position.set(lx, ly, 0);
+        // Tag with grid position for smiley lookup
+        var cellTag = { col: data.cells[i][0], row: data.cells[i][1] };
+        fmesh.userData.gridCell  = cellTag;
+        wmesh.userData.gridCell  = cellTag;
+        fwmesh.userData.gridCell = cellTag;
+        group.add(fmesh);
+        group.add(wmesh);
+        group.add(fwmesh);
+    }
+
+    // Final position in grid-local space
+    var finalX = cx;
+    var finalY = cy;
+
+    // Spawn from top of screen (above the HUD)
+    var spawnLocalX = (data.spawnCol + 0.5) * CELL - GRID_PX_W / 2;
+    var spawnLocalY = window.SPAWN_LOCAL_Y;
+
+    // Spawn rotation
+    var spawnRot = data.spawnRot * (Math.PI / 2);
+
+    group.position.set(spawnLocalX, spawnLocalY, 0);
+    group.rotation.z = spawnRot;
+
+    group.userData = {
+        birthFrame: birthFrame,
+        startX: spawnLocalX,
+        startY: spawnLocalY,
+        startRot: spawnRot,
+        targetX: finalX,
+        targetY: finalY,
+        settled: false,
+        data: data,
+        origColor: color.clone(),   // used by depth-fade to lerp back to original
+        maxRow: Math.max.apply(null, data.cells.map(function(c) { return c[1]; })),
+        // Impact shake state
+        shakeX: 0, shakeY: 0, shakeRot: 0,
+        velX: 0, velY: 0, velRot: 0,
+        // Solid→wireframe fade (-1 = not started yet)
+        fadeStartFrame: -1,
+    };
+
+    gridGroup.add(group);
+    blockGroups.push(group);
+    return group;
+}
+
+// =============================================================
+//  HUD
+// =============================================================
+function updateHUD(data) {
+    document.getElementById('miles').textContent =
+        Math.round(data.cumMiles);
+    var pct = Math.min(data.cumMiles / TARGET * 100, 100);
+    document.getElementById('miles-bar').style.width = pct + '%';
+    document.getElementById('miles-progress').textContent =
+        Math.round(data.cumMiles) + ' mi';
+    document.getElementById('counter').textContent =
+        blockIdx + ' / ' + TOTAL_ACT;
+    document.getElementById('month').textContent =
+        data.month.toUpperCase();
+
+    if (FIRST_DATE && data.isoDate) {
+        var first = new Date(FIRST_DATE);
+        var curr = new Date(data.isoDate);
+        if (!isNaN(curr.getTime())) {
+            var dd = Math.floor((curr - first) / 86400000);
+            var rem = Math.max(365 - dd, 0);
+            var u = 1 - rem / 365;
+            var r = Math.round(21 + u * 162);
+            var g = Math.round(101 - u * 80);
+            var b = Math.round(192 - u * 160);
+            var bc = 'rgb('+r+','+g+','+b+')';
+            document.getElementById('year-bar').style.width =
+                (rem / 365 * 100) + '%';
+            document.getElementById('year-bar').style.background = bc;
+            document.getElementById('year-label').style.color = bc;
+            document.getElementById('days-left').textContent =
+                rem + ' days left';
+        }
+    }
+}
+
+// =============================================================
+//  DROP ANIMATION (frame-based)
+//
+//  Phase 1 (0-30%):   Pure vertical drop at spawn X column
+//  Phase 2 (30-60%):  Slide to target X + unwind rotation (mid-fall)
+//  Phase 3 (60-100%): Already aligned, just vertical descent to slot in
+//  Bounce at 93-100%
+// =============================================================
+function updateDrops() {
+    for (var i = 0; i < blockGroups.length; i++) {
+        var g = blockGroups[i];
+        var u = g.userData;
+        if (u.settled) continue;
+
+        var age = globalFrame - u.birthFrame;
+        var t = Math.min(age / DROP_FRAMES, 1);
+
+        // --- Y motion: ease-IN — accelerates all the way, hard stop at t=1 ---
+        var tY = Math.pow(t, 2.4);
+
+        // --- X motion: hold until 58%, slide 58-82%, done ---
+        // (with t^2.4 ease-in, t=0.58 ≈ 30% down, t=0.82 ≈ 65% down)
+        var tX;
+        if (t < 0.58) {
+            tX = 0;
+        } else if (t < 0.82) {
+            tX = (t - 0.58) / 0.24;
+            tX = tX * tX * (3 - 2 * tX);  // smoothstep
+        } else {
+            tX = 1;
+        }
+
+        // --- Rotation: unwind 55-80% ---
+        var tR;
+        if (t < 0.55) {
+            tR = 0;
+        } else if (t < 0.80) {
+            tR = (t - 0.55) / 0.25;
+            tR = tR * tR * (3 - 2 * tR);  // smoothstep
+        } else {
+            tR = 1;
+        }
+
+        g.position.x = u.startX + (u.targetX - u.startX) * tX;
+        g.position.y = u.startY + (u.targetY - u.startY) * tY;
+        g.rotation.z = u.startRot * (1 - tR);
+
+        // Opacity: fade in to SOLID brightness (edges only; fullWire stays hidden)
+        var alpha = Math.min(t * 4, 1);
+        g.children.forEach(function(ch) {
+            if (ch.isLineSegments) {
+                if (ch.userData.wireType === 'full') return; // fullWire hidden until flash
+                ch.material.opacity = WIRE_SOLID * alpha;
+            } else if (ch.isMesh) {
+                ch.material.opacity = FACE_SOLID * alpha;
+                ch.material.emissiveIntensity = EMIS_SOLID;
+                if (alpha > 0.8) ch.material.depthWrite = true;
+            }
+        });
+
+        if (t >= 1) {
+            u.settled = true;
+            g.position.set(u.targetX, u.targetY, 0);
+            g.rotation.z = 0;
+            g.children.forEach(function(ch) {
+                if (ch.isLineSegments) {
+                    if (ch.userData.wireType === 'full') return;
+                    ch.material.opacity = WIRE_SOLID;
+                } else if (ch.isMesh) {
+                    ch.material.opacity = FACE_SOLID;
+                    ch.material.emissiveIntensity = EMIS_SOLID;
+                    ch.material.depthWrite = true;
+                }
+            });
+            // Trigger impact on nearby settled blocks
+            if (IMPACT > 0) triggerImpact(u.targetX, u.targetY, u.data.miles);
+            // Check if this block completes any rows
+            checkRowCompletion(i);
+            // Update HUD when block LANDS (not on spawn) so miles starts at 0
+            updateHUD(u.data);
+        }
+    }
+}
+
+// =============================================================
+//  IMPACT SYSTEM  (damped spring physics)
+//
+//  On landing, nearby blocks receive a velocity impulse pushing
+//  them AWAY from the impact point.  A spring force then pulls
+//  them back toward their rest position, with damping so they
+//  overshoot, oscillate, and settle.
+// =============================================================
+function triggerImpact(hitX, hitY, mass) {
+    var radius = IMPACT_RADIUS * CELL;
+    // Heavier blocks (more miles) = bigger impact
+    var strength = IMPACT * (0.6 + mass * 0.15);
+
+    for (var i = 0; i < blockGroups.length; i++) {
+        var g = blockGroups[i];
+        var u = g.userData;
+        if (!u.settled) continue;
+
+        var dx = u.targetX - hitX;
+        var dy = u.targetY - hitY;
+        var dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < 0.01 || dist > radius) continue;
+
+        // Force falls off with distance (linear, not quadratic — more spread)
+        var falloff = 1 - (dist / radius);
+
+        // Direction: push AWAY from impact point
+        var nx = dx / dist;
+        var ny = dy / dist;
+
+        // Impulse velocity (pixels per frame)
+        var impulse = strength * falloff * CELL * 0.18;
+
+        // Add velocity — this is the "hit"
+        u.velX += nx * impulse;
+        u.velY += ny * impulse;
+        // Rotational impulse — perpendicular to push direction for tumble feel
+        u.velRot += (nx > 0 ? 1 : -1) * falloff * strength * 0.025;
+    }
+}
+
+function updateShake() {
+    for (var i = 0; i < blockGroups.length; i++) {
+        var g = blockGroups[i];
+        var u = g.userData;
+        if (!u.settled) continue;
+
+        // Skip if totally at rest
+        var moving = Math.abs(u.shakeX) > 0.005 ||
+                     Math.abs(u.shakeY) > 0.005 ||
+                     Math.abs(u.velX) > 0.005 ||
+                     Math.abs(u.velY) > 0.005 ||
+                     Math.abs(u.shakeRot) > 0.0005 ||
+                     Math.abs(u.velRot) > 0.0005;
+        if (!moving) continue;
+
+        // Spring force: pulls displacement back toward 0
+        var springX = -u.shakeX * IMPACT_SPRING;
+        var springY = -u.shakeY * IMPACT_SPRING;
+        var springR = -u.shakeRot * IMPACT_SPRING;
+
+        // Accelerate
+        u.velX += springX;
+        u.velY += springY;
+        u.velRot += springR;
+
+        // Dampen velocity
+        u.velX *= IMPACT_DAMPING;
+        u.velY *= IMPACT_DAMPING;
+        u.velRot *= IMPACT_DAMPING;
+
+        // Integrate position
+        u.shakeX += u.velX;
+        u.shakeY += u.velY;
+        u.shakeRot += u.velRot;
+
+        // Apply to visual position
+        g.position.x = u.targetX + u.shakeX;
+        g.position.y = u.targetY + u.shakeY;
+        g.rotation.z = u.shakeRot;
+
+        // Snap to rest when energy is negligible
+        var energy = u.shakeX * u.shakeX + u.shakeY * u.shakeY +
+                     u.velX * u.velX + u.velY * u.velY;
+        if (energy < 0.0001) {
+            u.shakeX = u.shakeY = u.shakeRot = 0;
+            u.velX = u.velY = u.velRot = 0;
+            g.position.set(u.targetX, u.targetY, 0);
+            g.rotation.z = 0;
+        }
+    }
+}
+
+// =============================================================
+//  ROW COMPLETION + SOLID→WIREFRAME FADE
+//  When a block settles, check if it completed any row.
+//  If so, all blocks touching that row start fading to wireframe.
+// =============================================================
+function checkRowCompletion(blockIndex) {
+    var data = blockGroups[blockIndex].userData.data;
+    if (!data.rows) return;
+
+    for (var r = 0; r < data.rows.length; r++) {
+        var row = data.rows[r];
+        var key = String(row);
+        if (rowCompleted[key]) continue;
+
+        // Is this the block that completes this row?
+        var completer = ROW_COMPLETE[key];
+        if (completer !== undefined && completer === blockIndex) {
+            rowCompleted[key] = true;
+            // Start fading all blocks that touch this row
+            for (var i = 0; i < blockGroups.length; i++) {
+                var bu = blockGroups[i].userData;
+                if (!bu.settled || bu.fadeStartFrame >= 0) continue;
+                var bd = bu.data;
+                if (bd.rows && bd.rows.indexOf(row) >= 0) {
+                    bu.fadeStartFrame = globalFrame;
+                }
+            }
+        }
+    }
+}
+
+function updateFades() {
+    for (var i = 0; i < blockGroups.length; i++) {
+        var g = blockGroups[i];
+        var u = g.userData;
+        if (u.fadeStartFrame < 0) continue;
+
+        var age = globalFrame - u.fadeStartFrame;
+        var t = Math.min(age / FADE_FRAMES, 1);
+        // Smooth ease
+        var e = t * t * (3 - 2 * t);
+
+        // Lerp from SOLID to WIRE
+        var faceOp = FACE_SOLID + (FACE_WIRE - FACE_SOLID) * e;
+        var wireOp = WIRE_SOLID + (WIRE_WIRE - WIRE_SOLID) * e;
+        var emisI  = EMIS_SOLID + (EMIS_WIRE - EMIS_SOLID) * e;
+        // Transition from solid to wireframe look
+        var metal = 0.2 * (1 - e);     // 0.2 → 0
+        var rough = 0.35 + 0.5 * e;    // 0.35 → 0.85
+
+        g.children.forEach(function(ch) {
+            if (ch.isLineSegments) {
+                if (ch.userData.wireType === 'full') return; // managed by updateDepthFade
+                ch.material.opacity = wireOp;
+            } else if (ch.isMesh) {
+                ch.material.opacity = faceOp;
+                ch.material.emissiveIntensity = emisI;
+                ch.material.metalness = metal;
+                ch.material.roughness = rough;
+                ch.material.depthWrite = e < 0.5;
+            }
+        });
+    }
+}
+
+// =============================================================
+//  DEPTH FADE  —  gradual grey as blocks are buried
+//
+//  Finds the current top-of-stack row.  Each settled block is
+//  greyed toward DEPTH_GREY proportional to how many rows below
+//  the surface it sits (0 = surface = full colour,
+//  DEPTH_GREY_ROWS = mid-grey).
+//
+//  END FLASH: the last 15 frames of the sequence snap all colours
+//  back to full saturation for a half-second payoff.
+// =============================================================
+var _allSpawnedFrame = -1;   // frame when last block was spawned
+var END_FLASH_DELAY  = 55;   // frames after last spawn before flash
+var END_FLASH_RAMP   = 12;   // frames to ramp up
+var END_FLASH_HOLD   = 45;   // frames at full brightness (~1.5s hold)
+var END_FLASH_RAMPDN = 10;   // frames to ramp down
+var END_FLASH_DUR    = END_FLASH_RAMP + END_FLASH_HOLD + END_FLASH_RAMPDN;
+var _tmpCol = new THREE.Color();
+var _SMILEY_FACE = new THREE.Color(0xFFD600);   // bold emoji yellow
+var _SMILEY_FEAT = new THREE.Color(0x3a2000);   // dark chocolate for eyes/mouth
+var _SMILEY_OFF  = new THREE.Color(0x111111);   // near-black for non-face blocks
+
+function updateDepthFade() {
+    // Find highest occupied row in the current stack
+    var topRow = -1;
+    for (var i = 0; i < blockGroups.length; i++) {
+        var u = blockGroups[i].userData;
+        if (u.settled && u.maxRow > topRow) topRow = u.maxRow;
+    }
+    if (topRow < 0) return;
+
+    // Track when all blocks have been spawned
+    if (blockIdx >= BLOCKS.length && _allSpawnedFrame < 0)
+        _allSpawnedFrame = globalFrame;
+
+    // Compute end-flash strength [0,1]  (ramp up → hold → ramp down)
+    var flashT = 0;
+    if (_allSpawnedFrame >= 0) {
+        var fs = _allSpawnedFrame + END_FLASH_DELAY;
+        var age = globalFrame - fs;
+        if (age >= 0 && age < END_FLASH_DUR) {
+            if (age < END_FLASH_RAMP)
+                flashT = age / END_FLASH_RAMP;
+            else if (age < END_FLASH_RAMP + END_FLASH_HOLD)
+                flashT = 1;
+            else
+                flashT = 1 - (age - END_FLASH_RAMP - END_FLASH_HOLD) / END_FLASH_RAMPDN;
+        }
+    }
+    var inFlash = flashT > 0;
+
+    for (var i = 0; i < blockGroups.length; i++) {
+        var g = blockGroups[i];
+        var u = g.userData;
+        if (!u.settled || !u.origColor) continue;
+
+        var depth  = topRow - u.maxRow;
+        var greyT  = Math.max(0, Math.min(1, depth / DEPTH_GREY_ROWS));
+        greyT     *= (1 - flashT);
+
+        _tmpCol.copy(u.origColor).lerp(DEPTH_GREY, greyT);
+
+        var flashWireOp = inFlash ? Math.min(1, WIRE_SOLID + (1.0 - WIRE_SOLID) * flashT) : -1;
+
+        g.children.forEach(function(ch) {
+            var gc = ch.userData.gridCell;
+            var smileyType = gc ? (SMILEY[gc.col + '_' + gc.row] || 0) : 0;
+
+            // During flash, determine per-cell colour from smiley map
+            var cellCol;
+            if (inFlash) {
+                if (smileyType === 1) {
+                    // Face pixel: lerp from original colour to emoji yellow
+                    cellCol = _tmpCol.clone().lerp(_SMILEY_FACE, flashT);
+                } else if (smileyType === 2) {
+                    // Feature pixel (eyes/mouth): go dark
+                    cellCol = _tmpCol.clone().lerp(_SMILEY_FEAT, flashT);
+                } else {
+                    // Outside face: lerp fully to near-black so face pops
+                    cellCol = _tmpCol.clone().lerp(_SMILEY_OFF, flashT);
+                }
+            } else {
+                cellCol = _tmpCol;
+            }
+
+            if (!ch.isLineSegments) {
+                ch.material.color.copy(cellCol);
+                if (u.fadeStartFrame < 0) {
+                    ch.material.emissive.copy(cellCol);
+                    var emisMult = inFlash && smileyType === 1
+                        ? 1 + flashT * 2.0
+                        : (1 - greyT * 0.85);
+                    ch.material.emissiveIntensity = EMIS_SOLID * emisMult;
+                    if (inFlash) ch.material.opacity = smileyType === 2
+                        ? FACE_SOLID * (1 - flashT * 0.6)
+                        : smileyType === 1
+                            ? FACE_SOLID * (0.6 + flashT * 0.7)
+                            : FACE_SOLID * (1 - flashT * 0.75);  // non-face: fade out
+                }
+                return;
+            }
+            var wt = ch.userData.wireType;
+            if (wt === 'full') {
+                ch.visible = inFlash && smileyType !== 0;
+                if (inFlash && smileyType !== 0) {
+                    ch.material.color.copy(cellCol);
+                    ch.material.opacity = flashT * (smileyType === 2 ? 0.3 : 0.95);
+                }
+            } else {
+                ch.visible = !inFlash;
+                ch.material.color.copy(cellCol);
+            }
+        });
+    }
+}
+
+// =============================================================
+//  SWEEP LIGHT ANIMATION
+//  Slowly sweeps left to right and back, behind the camera plane
+// =============================================================
+function updateSweepLight() {
+    if (!sweepLight) return;
+    // Swing based on how many blocks have been placed
+    // Full L-R-L cycle every 16 blocks
+    var phase = (blockIdx % 16) / 16;
+    // Smooth sine swing
+    var t = Math.sin(phase * Math.PI * 2) * 0.5 + 0.5;
+    var sweepRange = GRID_PX_W * 1.2;
+    var baseX = WORLD_GRID_LEFT - GRID_PX_W * 0.1;
+    sweepLight.position.x = baseX + t * sweepRange;
+    // Gentle Y variation
+    sweepLight.position.y = 300 + Math.sin(phase * Math.PI) * 150;
+    // Z stays fixed behind camera
+    sweepLight.position.z = 850;
+}
+
+// =============================================================
+//  MAIN LOOP (preview mode)
+// =============================================================
+var spawnAccum = 0;
+
+function tick() {
+    requestAnimationFrame(tick);
+    if (renderMode) return;
+
+    // ── INTRO PHASE ──────────────────────────────────────────
+    if (globalFrame < INTRO_FRAMES) {
+        if (playing) globalFrame++;
+        updateIntroCam(globalFrame);
+        updateSweepLight();
+        renderer.render(scene, camera);
+        return;
+    }
+
+    // ── FIRST FRAME OF MAIN ANIMATION ────────────────────────
+    if (!introDone) {
+        introDone = true;
+        camera = orthoCamera;
+        Object.keys(hud3D).forEach(function(k) { hud3D[k].visible = false; });
+        document.getElementById('hud').style.opacity = '1';
+    }
+
+    // Post-intro overlay: fade from black to clear over 30 frames
+    var fadeEl = document.getElementById('intro-fade');
+    if (fadeEl) {
+        var pf = globalFrame - INTRO_FRAMES;
+        fadeEl.style.opacity = pf < 30 ? String(1 - pf / 30) : '0';
+    }
+
+    // ── BLOCK SPAWNING ────────────────────────────────────────
+    if (playing) {
+        globalFrame++;
+        spawnAccum += speed;
+        while (spawnAccum >= SPAWN_INTERVAL && blockIdx < BLOCKS.length) {
+            createPiece(BLOCKS[blockIdx], globalFrame);
+            blockIdx++;
+            spawnAccum -= SPAWN_INTERVAL;
+        }
+    }
+
+    updateDrops();
+    updateShake();
+    updateFades();
+    updateDepthFade();
+    updateSweepLight();
+    renderer.render(scene, camera);
+}
+
+// =============================================================
+//  RENDER MODE  (advanceFrame for video capture)
+//
+//  Frames 0 – INTRO_FRAMES-1  : intro camera flyover (no blocks)
+//  Frames INTRO_FRAMES+        : main block animation
+// =============================================================
+var renderBlockIdx = 0;
+var renderSpawnAccum = 0;
+
+window.advanceFrame = function(frameNum, totalFrames) {
+    // Guard: Three.js might not have loaded yet in headless browser
+    if (typeof THREE === 'undefined') return;
+    if (!scene) init();
+    if (!renderMode) { renderMode = true; playing = false; }
+    globalFrame = frameNum;
+
+    // ── INTRO PHASE ──────────────────────────────────────────
+    if (frameNum < INTRO_FRAMES) {
+        updateIntroCam(frameNum);
+        updateSweepLight();
+        renderer.render(scene, camera);
+        return;
+    }
+
+    // ── FIRST FRAME OF MAIN ANIMATION ────────────────────────
+    if (!introDone) {
+        introDone = true;
+        camera = orthoCamera;
+        Object.keys(hud3D).forEach(function(k) { hud3D[k].visible = false; });
+        document.getElementById('hud').style.opacity = '1';
+    }
+
+    // Post-intro overlay: fade from black to clear over 30 frames
+    var fadeEl = document.getElementById('intro-fade');
+    if (fadeEl) {
+        var pf = frameNum - INTRO_FRAMES;
+        fadeEl.style.opacity = pf < 30 ? String(1 - pf / 30) : '0';
+    }
+
+    // ── MAIN ANIMATION (offset by INTRO_FRAMES) ───────────────
+    var mainFrame = frameNum - INTRO_FRAMES;
+    var endPad = 90;
+    var activeFrames = Math.max(1, (totalFrames - INTRO_FRAMES) - endPad);
+    var framesPerSpawn = Math.max(1, activeFrames / BLOCKS.length);
+    var targetCount = Math.min(
+        Math.floor(mainFrame / framesPerSpawn) + 1,
+        BLOCKS.length
+    );
+
+    // Spawn any new blocks — always with birthFrame = NOW
+    while (renderBlockIdx < targetCount) {
+        createPiece(BLOCKS[renderBlockIdx], frameNum);
+        renderBlockIdx++;
+    }
+    blockIdx = renderBlockIdx;
+
+    updateDrops();
+    updateShake();
+    updateFades();
+    updateDepthFade();
+    updateSweepLight();
+    renderer.render(scene, camera);
+};
+
+// =============================================================
+//  KEYBOARD
+// =============================================================
+function onKey(e) {
+    if (e.code === 'Space') {
+        e.preventDefault();
+        playing = !playing;
+    } else if (e.code === 'KeyR') {
+        for (var i = blockGroups.length - 1; i >= 0; i--)
+            gridGroup.remove(blockGroups[i]);
+        blockGroups = []; blockIdx = 0; playing = false;
+        globalFrame = 0; spawnAccum = 0;
+        document.getElementById('miles').textContent = '0';
+        document.getElementById('miles-bar').style.width = '0%';
+        document.getElementById('miles-progress').textContent = '0 mi';
+        document.getElementById('counter').textContent = '0 / ' + TOTAL_ACT;
+    } else if (e.code === 'Equal' || e.code === 'NumpadAdd') {
+        speed = Math.min(speed + 1, 20);
+    } else if (e.code === 'Minus' || e.code === 'NumpadSubtract') {
+        speed = Math.max(speed - 1, 1);
+    }
+}
+
+// =============================================================
+// Wait for Three.js to load before initialising
+function tryInit() {
+    if (typeof THREE !== 'undefined') {
+        init();
+        setTimeout(function() { if (!renderMode) playing = true; }, 800);
+    } else {
+        setTimeout(tryInit, 50);
+    }
+}
+tryInit();
+</script>
+</body>
+</html>
